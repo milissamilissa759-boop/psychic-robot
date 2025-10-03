@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.19;
 
-import "@node_modules/openzeppelin/contracts/security/Pausable.sol";
-import "@node_modules/openzeppelin/contracts/utils/math/SafeMath.sol";
+
 
 /**
  * @title GIBToken
@@ -30,8 +29,7 @@ interface IMultiSigWallet {
     function isConfirmed(address account) external view returns (bool);
 }
 
-contract ARKTokenClone is Pausable {
-    using SafeMath for uint256;
+contract GIBToken {
 
     // Token metadata
     string private _name;
@@ -179,30 +177,30 @@ contract ARKTokenClone is Pausable {
     function balanceOf(address account) public view returns (uint256) {
         return _balances[account];
     }
-    function transfer(address to, uint256 amount) public whenNotPaused returns (bool) {
+    function transfer(address to, uint256 amount) public returns (bool) {
         _transfer(msg.sender, to, amount);
         return true;
     }
     function allowance(address owner, address spender) public view returns (uint256) {
         return _allowances[owner][spender];
     }
-    function approve(address spender, uint256 amount) public whenNotPaused returns (bool) {
+    function approve(address spender, uint256 amount) public returns (bool) {
         _approve(msg.sender, spender, amount);
         return true;
     }
-    function transferFrom(address from, address to, uint256 amount) public whenNotPaused returns (bool) {
+    function transferFrom(address from, address to, uint256 amount) public returns (bool) {
         _spendAllowance(from, msg.sender, amount);
         _transfer(from, to, amount);
         return true;
     }
-    function increaseAllowance(address spender, uint256 addedValue) public whenNotPaused returns (bool) {
-        _approve(msg.sender, spender, _allowances[msg.sender][spender].add(addedValue));
+    function increaseAllowance(address spender, uint256 addedValue) public returns (bool) {
+        _approve(msg.sender, spender, _allowances[msg.sender][spender] + addedValue);
         return true;
     }
-    function decreaseAllowance(address spender, uint256 subtractedValue) public whenNotPaused returns (bool) {
+    function decreaseAllowance(address spender, uint256 subtractedValue) public returns (bool) {
         uint256 currentAllowance = _allowances[msg.sender][spender];
         require(currentAllowance >= subtractedValue, "ERC20: decreased allowance below zero");
-        _approve(msg.sender, spender, currentAllowance.sub(subtractedValue));
+        _approve(msg.sender, spender, currentAllowance - subtractedValue);
         return true;
     }
     
@@ -238,28 +236,27 @@ contract ARKTokenClone is Pausable {
         
         // Calculate tax amount if applicable
         if (taxRate > 0) {
-            taxAmount = amount.mul(taxRate).div(MAX_TAX);
+            taxAmount = (amount * taxRate) / MAX_TAX;
             _basicTransfer(from, _treasury, taxAmount);
         }
-        
         // Transfer the remaining amount
-        _basicTransfer(from, to, amount.sub(taxAmount));
+        _basicTransfer(from, to, amount - taxAmount);
     }
     
     // Basic transfer without tax logic
     function _basicTransfer(address from, address to, uint256 amount) private {
-        _balances[from] = _balances[from].sub(amount);
-        _balances[to] = _balances[to].add(amount);
-        emit Transfer(from, to, amount);
+    _balances[from] = _balances[from] - amount;
+    _balances[to] = _balances[to] + amount;
+    emit Transfer(from, to, amount);
     }
     
     // Mint function
     function _mint(address account, uint256 amount) private {
         require(account != address(0), "ERC20: mint to the zero address");
         
-        _totalSupply = _totalSupply.add(amount);
-        _balances[account] = _balances[account].add(amount);
-        emit Transfer(address(0), account, amount);
+    _totalSupply = _totalSupply + amount;
+    _balances[account] = _balances[account] + amount;
+    emit Transfer(address(0), account, amount);
     }
     
     // Approval functions
@@ -275,7 +272,7 @@ contract ARKTokenClone is Pausable {
         uint256 currentAllowance = allowance(owner, spender);
         if (currentAllowance != type(uint256).max) {
             require(currentAllowance >= amount, "ERC20: insufficient allowance");
-            _approve(owner, spender, currentAllowance.sub(amount));
+            _approve(owner, spender, currentAllowance - amount);
         }
     }
     
@@ -284,7 +281,7 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Updates the governance address. Only callable by multi-sig governance.
      */
-    function setGovernance(address newGovernance) external onlyGovernance whenNotPaused {
+    function setGovernance(address newGovernance) external onlyGovernance {
         require(newGovernance != address(0), "New governance cannot be the zero address");
         address oldGovernance = _governance;
         _governance = newGovernance;
@@ -294,7 +291,7 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Updates the oracle address. Only callable by multi-sig governance.
      */
-    function setOracle(address newOracle) external onlyGovernance whenNotPaused {
+    function setOracle(address newOracle) external onlyGovernance {
         require(newOracle != address(0), "New oracle cannot be the zero address");
         address oldOracle = _oracle;
         _oracle = newOracle;
@@ -304,7 +301,7 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Updates the RBS address. Only callable by multi-sig governance.
      */
-    function setRBS(address newRBS) external onlyGovernance whenNotPaused {
+    function setRBS(address newRBS) external onlyGovernance {
         require(newRBS != address(0), "New RBS cannot be the zero address");
         address oldRBS = _rbs;
         _rbs = newRBS;
@@ -314,7 +311,7 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Updates the treasury address. Only callable by multi-sig governance.
      */
-    function setTreasury(address newTreasury) external onlyGovernance whenNotPaused {
+    function setTreasury(address newTreasury) external onlyGovernance {
         require(newTreasury != address(0), "New treasury cannot be the zero address");
         address oldTreasury = _treasury;
         _treasury = newTreasury;
@@ -324,7 +321,7 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Updates the multi-sig governance contract address. Only callable by current multi-sig.
      */
-    function setMultiSigGovernance(address newMultiSig) external onlyGovernance whenNotPaused {
+    function setMultiSigGovernance(address newMultiSig) external onlyGovernance {
         require(newMultiSig != address(0), "New multi-sig cannot be the zero address");
         address oldMultiSig = address(_multiSigGovernance);
         _multiSigGovernance = IMultiSigWallet(newMultiSig);
@@ -334,7 +331,7 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Updates buy and sell tax rates. Only callable by multi-sig governance.
      */
-    function setTaxes(uint256 newBuyTax, uint256 newSellTax) external onlyGovernance whenNotPaused {
+    function setTaxes(uint256 newBuyTax, uint256 newSellTax) external onlyGovernance {
         require(newBuyTax <= MAX_TAX, "Buy tax cannot exceed 100%");
         require(newSellTax <= MAX_TAX, "Sell tax cannot exceed 100%");
         
@@ -347,7 +344,7 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Updates whitelist status for an account. Only callable by multi-sig governance.
      */
-    function updateWhitelist(address account, bool status) external onlyGovernance whenNotPaused {
+    function updateWhitelist(address account, bool status) external onlyGovernance {
         _whitelist[account] = status;
         emit WhitelistUpdated(account, status);
     }
@@ -355,7 +352,7 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Updates governance list status for an account. Only callable by multi-sig governance.
      */
-    function updateGovernanceList(address account, bool isLong, bool status) external onlyGovernance whenNotPaused {
+    function updateGovernanceList(address account, bool isLong, bool status) external onlyGovernance {
         if (isLong) {
             _longGovernanceList[account] = status;
         } else {
@@ -368,7 +365,7 @@ contract ARKTokenClone is Pausable {
      * @dev Minting function for oracle and RBS.
      * Used for employee incentives and business rewards.
      */
-    function mint(address to, uint256 amount) external onlyOracleOrRBS whenNotPaused {
+    function mint(address to, uint256 amount) external onlyOracleOrRBS {
         _mint(to, amount);
         emit TokensMinted(to, amount);
     }
@@ -376,14 +373,5 @@ contract ARKTokenClone is Pausable {
     /**
      * @dev Pause contract (only governance).
      */
-    function pause() external onlyGovernance {
-        _pause();
-    }
 
-    /**
-     * @dev Unpause contract (only governance).
-     */
-    function unpause() external onlyGovernance {
-        _unpause();
-    }
 }
