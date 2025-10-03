@@ -209,7 +209,7 @@ contract GIBToken {
         address from,
         address to,
         uint256 amount
-    ) internal {
+    ) private {
         require(from != address(0), "ERC20: transfer from the zero address");
         require(to != address(0), "ERC20: transfer to the zero address");
         require(amount > 0, "Transfer amount must be greater than zero");
@@ -370,8 +370,14 @@ contract GIBToken {
         emit TokensMinted(to, amount);
     }
 
+
     /**
-     * @dev Pause contract (only governance).
+     * @dev Minting function for liquidity. Only callable by governance.
      */
+    function mintLiquidity(address to, uint256 amount) external onlyGovernance {
+        require(to != address(0), "GIB: cannot mint to zero address");
+        _mint(to, amount);
+        emit TokensMinted(to, amount);
+    }
 
 }
